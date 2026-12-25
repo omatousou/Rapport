@@ -42,4 +42,4 @@ check["|E1 + E2|^2 = i1 + i2 + 2 sqrt(i1 i2) cos(phi)",
   zero[ComplexExpand[(a1 + a2 Exp[I ph]) (a1 + a2 Exp[-I ph])] - (a1^2 + a2^2 + 2 a1 a2 Cos[ph])]];
 check["cos^2(pi f x) oscillates at f, not f/2 (sampled)",
   And @@ Table[near[Cos[N[th]]^2, (1 + Cos[2. th])/2, 10^-12], {th, 1/10, 3, 1/5}]];
-Print["failures: ", failures];
+done[11];

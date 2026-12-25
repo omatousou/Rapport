@@ -49,4 +49,4 @@ h = wp/1000;
 kof[w_] := nsell[w] w/299792458;
 k2 = (kof[wp + h] - 2 kof[wp] + kof[wp - h])/h^2;
 check["k'' = 361 fs^2/cm at 800 nm", near[k2 10^28, 361, 0.01]];
-Print["failures: ", failures];
+done[10];
