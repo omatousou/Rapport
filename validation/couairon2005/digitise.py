@@ -94,6 +94,11 @@ def main(folder):
     x, y = curve(dark, box, top=True)
     out["fig12_z"] = (x - 85) / (727 - 85) * 150
     out["fig12_loss"] = 10 ** (-1 - (y - 73.6) / 42.0)
+    # Fig. 5 (transmission): solid line between its cross markers
+    dark, box = load(4), (80, 729, 10, 368)
+    x, y = curve(dark, box)
+    out["fig5_energy"], out["fig5_transmission"] = to_axes(x, y, box, (1e-2, 1e2), (0.1, 1),
+                                                           logx=True)
     np.savez(HERE / "article_curves.npz", **out)
 
 
