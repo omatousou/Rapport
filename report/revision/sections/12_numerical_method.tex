@@ -71,6 +71,7 @@ Photo-ionization and avalanche use $(w,b)=(W_{PI}/N_{at},\sigma_\omega I/U_i)$ f
 
 \old{Figure~\mbox{\ref{fig:main_loop}} gathers the three preceding subsections into the loop that \mbox{\texttt{Integrator\dotb propagate}} executes once per $z$ step.}
 
+\ifmarked
 \begin{figure}[h!]
     \centering
     \oldbox{\resizebox{0.35\linewidth}{!}{\begin{tikzpicture}[
@@ -103,6 +104,7 @@ Photo-ionization and avalanche use $(w,b)=(W_{PI}/N_{at},\sigma_\omega I/U_i)$ f
     \caption{\new{Previous loop.} \old{One iteration of the main propagation loop in \mbox{\texttt{Integrator\dotb propagate}}. Every $z$ step first advances the carrier populations along the full time axis at fixed $r$, then applies the symmetric Strang sequence to the field envelope. Diagnostics are recorded every \mbox{\texttt{save\_stride}} steps, omitted here for clarity, and the loop repeats until $z$ reaches the end of the propagation window.}}
     \label{fig:main_loop}
 \end{figure}
+\fi
 
 \new{\normalsize
 \begin{algorithm}[H]

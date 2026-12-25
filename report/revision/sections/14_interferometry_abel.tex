@@ -413,30 +413,36 @@ A single step separates the predicted phase map from a raw line integral. The si
 The result of all of this is a self contained HTML page, one per probe wavelength. It contains the phase maps for every delay in the scan, already Abel transformed and NA filtered. A slider steps through the delays. Tick boxes switch the three $\Delta n$ channels on and off, which is how the contribution of each mechanism to the total phase is read off directly rather than inferred. The page shows the phase map in the $(z,x)$ plane, the on axis phase profile along $z$, the transmittance map from the imaginary part of the same permittivity, and a separate panel with the electron and STE densities in the $(z,r)$ plane at the same delay.
 
 
+\ifmarked
 \begin{figure}[htbp]
     \centering
     \oldfig{fig_probe_maps.png}
     \caption{What the diagnostic page shows for the $4\ \mu$J run at one probe delay. Top, the phase map $\delta\varphi(z,x)$ after the forward Abel transform and the numerical aperture filter, with the three $\Delta n$ channels summed. Middle, the same phase read along the axis. Bottom, the transmittance over the same plane, obtained from the imaginary part of the same permittivity. The phase is negative before the nonlinear focus, where free electrons dominate, and turns strongly positive around $z\simeq190\ \mu$m where the Kerr and trapped exciton contributions take over. The transmittance dips only along the thin channel where the electron density is high, which is the absorption counterpart of the negative phase region above it.}
     \label{fig:probe_maps}
 \end{figure}
+\fi
 
+\ifmarked
 \begin{figure}[htbp]
     \centering
     \oldfig{fig_probe_densities.png}
     \caption{Free electron density (top) and self-trapped exciton density (bottom) at the same delay as Figure~\ref{fig:probe_maps}, on a logarithmic scale. These are the densities the solver computed. They are shown because they explain the phase maps above.}
     \label{fig:probe_densities}
 \end{figure}
+\fi
 
+\ifmarked
 \begin{figure}[htbp]
     \centering
     \oldfig{fig_dephasage_vs_z.png}
     \caption{On-axis probe phase shift as a function of time, at five planes along the propagation. Each curve shows the same three stage sequence, a positive peak while the pump is present, a swing to negative once free electrons appear, then a slow recovery toward zero as trapping and decay drain the population. The five peaks are staggered in time because the pump needs about $1.7\ \text{ps}$ to cross the $350\ \mu$m box, so a plane further along is reached later.}
     \label{fig:dephasage_vs_z}
 \end{figure}
+\fi
 
 \begin{figure}[htbp]
     \centering
     \includegraphics[width=\linewidth]{probe.png}
-    \caption{\new{New solver, 4~$\mu$J at 1030 nm, 515 nm probe of 263 fs, NA 0.23. Trough at $z=150\ \mu$m: $-15$ nm of optical path, minimum probe transmission 0.64. The three figures above come from the previous solver.}}
+    \caption{\new{New solver, 4~$\mu$J at 1030 nm, 515 nm probe of 263 fs, NA 0.23. Trough at $z=150\ \mu$m: $-15$ nm of optical path, minimum probe transmission 0.64.}\ifmarked\new{ The three figures above come from the previous solver.}\fi}
     \label{fig:probe_new}
 \end{figure}

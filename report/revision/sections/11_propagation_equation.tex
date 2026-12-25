@@ -326,22 +326,28 @@ Open: in Fig.~10 of the article the ionization front comes 90 fs later than in t
     \label{fig:comparison}
 \end{figure}
 
+\ifmarked
 \begin{figure}[htbp]
     \centering
     \oldfig{fig2_populations.png}
     \caption{\new{Previous solver.} \old{On-axis electron populations at the nonlinear focus for the $800\ \text{nm}$, $1.1\ \mu$J case, reintegrating the 0D rate equations using the saved temporal intensity profile $I(t)$ under three progressive models (MPI only, then including avalanche, and finally the full model with trapping). Physically, this graph illustrates the critical competition between carrier generation and loss: while multi-photon ionization and avalanche rapidly pump electrons into the conduction band, trapping into self-trapped states ($N_{STE}$, green curve) acts as a powerful brake just after the pulse peak, draining free electrons (dashed black curve) and preventing catastrophic plasma runaway.}}
     \label{fig:fig2_populations}
 \end{figure}
+\fi
 
+\ifmarked
 \begin{figure}[htbp]
     \centering
     \oldfig{couairon2005_fig9_energy_sweep.png}
     \caption{\new{Previous solver.} \old{On-axis electron density along $z$ for six input energies, reproducing Fig.~9 of~\mbox{\cite{PhysRevB.71.125435}}. Intuitively, this reveals the self-limiting nature of laser filamentation: no matter how much you increase the incoming pulse energy beyond the critical threshold, the peak plasma density refuses to grow indefinitely and saturates around a universal plateau (marked by the dashed reference lines). This clamping effect arises from a direct dynamic feedback loop—as the intensity tries to rise due to Kerr self-focusing, it aggressively triggers ionization, generating a dense plasma cloud ($\sigma_\omega N \mathcal{E}$) that defocuses the beam before it can collapse further.}}
     \label{fig:fig9_energy_sweep}
 \end{figure}
+\fi
+\ifmarked
 \begin{figure}[htbp]
     \centering
     \oldfig{fig13_electron_density_vs_z.png}
     \caption{\new{Previous solver.} \old{On-axis electron density along $z$ at fixed input energy ($1.1\ \mu$J), comparing photoionization only, photoionization with recombination, and the full model including avalanche ionization, against the CUDA kernel output (open circles, reproducing Fig.~13 of~\mbox{\cite{PhysRevB.71.125435}}). Looking at the stark difference between the curves, it becomes clear why MPI alone is fundamentally insufficient: photoionization sets the initial "seed" electrons, but without the avalanche term ($\beta_g I N$) providing exponential multiplication as the intensity climbs, the plasma yield falls orders of magnitude short of reality. Avalanche ionization is therefore the physical engine that turns a weak perturbative absorption into a dense, macroscopic plasma shield.}}
     \label{fig:fig13_electron_density}
 \end{figure}
+\fi
