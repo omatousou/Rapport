@@ -22,6 +22,7 @@ __pycache__/
 # Heavy simulation outputs (rerun the scripts in validation/)
 **/result.npz
 validation/**/runs/
+research/**/runs/
 
 # Drawn by the old self_steepening.py
 self_steepening_maps.png
