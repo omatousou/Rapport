@@ -244,7 +244,7 @@ i\frac{k_\omega''}{2}\frac{\partial ^2}{\partial t^2}\mathcal{E} \nonumber\\[4pt
 &+\;i\,k_{vac}\,\frac{1}{2n_0\rho_c}\frac{\omega_0^2}{\omega_{tr}^2-\omega_0^2}\,N_{STE}\,\mathcal{E}
 \end{align}
 
-\noindent Note that applying $\hat{U}^{-1} \approx \hat{T}^{-1}$ to the nonlinear source terms reduces the Kerr operator from $\hat{T}^2$ to $\hat{T}$, and removes the $\hat{T}$ operator from the photoionization term entirely. It should be emphasized that while this simplified form is frequently found in the literature, \old{the solver retains the full operators ($\hat{U}$, $\hat{T}^2$, $\hat{L}^2$) as shown in Eq.~\mbox{\eqref{eq:master_propagation}}.}\new{the new solver retains $\hat U$, $\hat T^2$ and $\hat L^2$ as in Eq.~\eqref{eq:master_propagation}; the previous one omitted $\hat L^2$.}
+\noindent Note that applying $\hat{U}^{-1} \approx \hat{T}^{-1}$ to the nonlinear source terms reduces the Kerr operator from $\hat{T}^2$ to $\hat{T}$, and removes the $\hat{T}$ operator from the photoionization term entirely. It should be emphasized that while this simplified form is frequently found in the literature, the solver retains the full operators ($\hat{U}$, $\hat{T}^2$, $\hat{L}^2$) as shown in Eq.~\eqref{eq:master_propagation}.
 
 \begin{figure}[H]
     \centering

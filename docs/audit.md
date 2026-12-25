@@ -1,6 +1,8 @@
 # Audit du solveur précédent (`archive/solver_marche_tres_bien`)
 
-Chaque ligne a été vérifiée dans le code ou par le calcul ; la dernière colonne dit où est la correction ou la preuve.
+Version auditée : celle de `main` au 2 septembre 2026. Chaque ligne a été vérifiée dans le code ou par le calcul ; la dernière colonne dit où est la correction ou la preuve.
+
+La branche `claude/repository-access-5hefxt` ([PR 16](https://github.com/omatousou/rapport/pull/16), jamais fusionnée) corrigeait déjà les points **6** et **7**. Les points 1 à 5 et 8 y sont inchangés. Le rapport de septembre décrit cette branche, pas `main`.
 
 ## Erreurs
 
@@ -11,8 +13,8 @@ Chaque ligne a été vérifiée dans le code ou par le calcul ; la dernière col
 | 3 | déplétion $1-N_e/N_0$ sans $N_{STE}$ | sites remplis deux fois, d'où le `clamp` ([preuve](../proofs/lean/Filament/Carriers.lean)) | $g+e+s=1$ exact |
 | 4 | ré-ionisation des STE sans coût pour le champ | bilan d'énergie ouvert | $W_sU_s$ dans les pertes |
 | 5 | $\rho$ gelée pendant le pas, décalage d'un indice dans `_record` | ordre 1 en $z$, cartes ρ(z) décalées d'un plan | $\rho$ recalculée à chaque étage |
-| 6 | $\hat L^2$ omis (le rapport affirme le contraire) | dispersion d'ordre $L^2/2kU$ manquante | `propagator._build_linear` |
-| 7 | sonde : valence comptée en unités SiO₂ et non en électrons (×8) | plateau STE négatif à 515 nm avec le modèle de [Ma97] | `probe.ProbeModel` |
+| 6 | $\hat L^2$ omis (rétabli dans la PR 16) | dispersion d'ordre $L^2/2kU$ manquante | `propagator._build_linear` |
+| 7 | sonde : valence comptée en unités SiO₂ et non en électrons (×8 ; corrigé dans la PR 16) | plateau STE négatif à 515 nm avec le modèle de [Ma97] | `probe.ProbeModel` |
 | 8 | énergies par somme à droite, noyau d'Euler exponentiel | ordre 1 en $\Delta t$ | quadrature de Hankel, échange logistique exact |
 
 ## Ce que chaque point change vraiment
