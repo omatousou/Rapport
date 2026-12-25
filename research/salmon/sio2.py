@@ -2,7 +2,8 @@
 
     python sio2.py write --out runs                       # alpha-quartz, write the input files
     python sio2.py run --salmon /path/to/salmon --out runs
-    python sio2.py write --glass structures.npz --sample x0 --nk 1 1 1 --grid 34 34 34 --nstate 240
+    python sio2.py write --glass structures.npz --sample x0 \\
+           --nk 2 1 1 --shift 0 0.25 0.25 --grid 34 34 34 --nstate 216
 
 Units: angstrom, eV, fs. Pseudopotentials: Si_rps.dat and O_rps.dat of SALMON's testsuites/pseudo.
 """
@@ -45,7 +46,7 @@ def neighbours(cell, pos, cutoff=2.0):
     return out
 
 
-def namelist(theory, structure, pseudo, grid, nk, nstate, centred=False, xc="PZ", cval=None,
+def namelist(theory, structure, pseudo, grid, nk, nstate, shift=(0, 0, 0), centred=False, xc="PZ", cval=None,
              pulse=None, dt=0.001, nt=None, nscf=300):
     cell, pos = structure
     if np.allclose(cell, np.diag(np.diag(cell))):
@@ -87,6 +88,7 @@ def namelist(theory, structure, pseudo, grid, nk, nstate, centred=False, xc="PZ"
 /
 &kgrid
   num_kgrid(1:3) = {nk[0]}, {nk[1]}, {nk[2]}
+  dk_shift(1:3) = {shift[0]}, {shift[1]}, {shift[2]}
   yn_gamma_centered = '{'y' if centred else 'n'}'
 /
 &scf
@@ -99,6 +101,9 @@ def namelist(theory, structure, pseudo, grid, nk, nstate, centred=False, xc="PZ"
         text += f"""&tgrid
   dt = {dt}d0
   nt = {nt}
+/
+&propagation
+  yn_fix_func = '{'y' if pulse['frozen'] else 'n'}'
 /
 &emfield
   ae_shape1 = 'Acos2'
@@ -131,8 +136,12 @@ def main():
     p.add_argument("--jobs", type=int, default=1)
     p.add_argument("--grid", type=int, nargs=3, default=(20, 20, 22))
     p.add_argument("--nk", type=int, nargs=3, default=(4, 4, 4))
-    p.add_argument("--centred", action="store_true", help="k mesh containing Gamma")
-    p.add_argument("--nstate", type=int, default=64)
+    # A single k point in an orthogonal cell makes SALMON use real orbitals: it then ignores the
+    # shift without a word and cannot write the momentum matrix. Two points are the minimum.
+    p.add_argument("--shift", type=float, nargs=3, default=(0.0, 0.0, 0.0),
+                   help="with --nk 2 1 1, shift 0 0.25 0.25 gives the points (+-1/4, 1/4, 1/4)")
+    p.add_argument("--centred", action="store_true", help="put Gamma on the mesh, for the band edge")
+    p.add_argument("--nstate", type=int, default=192, help="bloch.py needs about 70 eV of bands above the gap")
     p.add_argument("--glass", type=Path, help="structures.npz of amorphous/quench.py")
     p.add_argument("--sample", default="x0")
     p.add_argument("--xc", default="PZ")
@@ -141,19 +150,20 @@ def main():
     p.add_argument("--wavelength", type=float, default=800.0)
     p.add_argument("--length", type=float, default=10.0, help="full length of the cos^2 pulse (fs)")
     p.add_argument("--dt", type=float, default=0.001)
+    p.add_argument("--frozen", action="store_true", help="keep the ground-state potential: must agree with bloch.py")
     a = p.parse_args()
 
     structure = glass(a.glass, a.sample) if a.glass else quartz()
-    common = dict(structure=structure, pseudo=a.pseudo, centred=a.centred, grid=a.grid, nk=a.nk, nstate=a.nstate, xc=a.xc, cval=a.cval)
+    common = dict(structure=structure, pseudo=a.pseudo, shift=a.shift, centred=a.centred, grid=a.grid, nk=a.nk, nstate=a.nstate, xc=a.xc, cval=a.cval)
     gs = a.out / "gs"
     gs.mkdir(parents=True, exist_ok=True)
     (gs / "in").write_text(namelist("dft", **common))
     nt = int(round((a.length + 0.5) / a.dt))
     runs = []
     for f in a.fields:
-        d = a.out / f"E{f:.2f}_{a.wavelength:.0f}nm"
+        d = a.out / f"{'F' if a.frozen else 'E'}{f:.2f}_{a.wavelength:.0f}nm"
         d.mkdir(exist_ok=True)
-        pulse = dict(field=f, photon=1239.84198 / a.wavelength, length=a.length,
+        pulse = dict(field=f, photon=1239.84198 / a.wavelength, length=a.length, frozen=a.frozen,
                      direction="0.0d0, 0.0d0, 1.0d0", every=nt // 20)
         (d / "in").write_text(namelist("tddft_pulse", dt=a.dt, nt=nt, pulse=pulse, **common))
         runs.append(d)
