@@ -1,0 +1,73 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage[ruled,vlined,linesnumbered]{algorithm2e}
+\newcommand{\E}{\mathcal E}
+\newcommand{\Ha}{\mathsf H}
+\newcommand{\F}{\mathsf F}
+\begin{document}
+\section*{Solver \texttt{src/filament}}
+
+State: $a(\kappa_n,\Omega_l)$, scaled so that $\sum_{n,l}|a_{nl}|^2$ is the pulse energy in joules.
+\begin{gather*}
+r_m=\frac{j_m}{j_{N+1}}R,\qquad \kappa_n=\frac{j_n}{R},\qquad
+\Ha_{mn}=\frac{2\,J_0(j_mj_n/j_{N+1})}{j_{N+1}\,|J_1(j_m)|\,|J_1(j_n)|},\qquad \Ha\Ha\simeq 1\\
+\Omega_l=-2\pi f_l,\qquad U=1+\frac{k'\Omega}{k},\qquad T=1+\frac{\Omega}{\omega_0},\qquad
+L=k(\omega_0+\Omega)-k-k'\Omega\\
+\varphi_{nl}=-\frac{\kappa_n^2}{2kU}+L+\frac{L^2}{2kU},\qquad
+\eta(r)=\eta_0\Big(\tfrac{r/R-0.85}{0.15}\Big)_+^2
+\end{gather*}
+
+\begin{algorithm}[H]
+\caption{\textsc{Source}$(a)$: right-hand side $N(\E)$}
+\KwIn{$a(\kappa,\Omega)$}
+$u(r,t)\leftarrow \F^{-1}\Ha\,a$\;
+$I\leftarrow |u|^2/(\text{cell area}\cdot\Delta t)$\;
+$(N_e,N_s,P_{\rm ion})\leftarrow\textsc{Carriers}(I)$\;
+$K\leftarrow (1-f_R)I+f_R\,\mathsf{RF}^{-1}\big[\hat R\,\mathsf{RF}[I]\big]$\;
+$S\leftarrow \dfrac{iT^2}{U}\F[k_0n_2Ku]
++\dfrac1U\F\Big[\big(-\tfrac{\sigma}{2}(1+i\omega_0\tau_c)N_e-\eta\big)u\Big]
+-\dfrac{T}{2U}\F\Big[\dfrac{P_{\rm ion}}{I}u\Big]$\;
+\Return{$\Ha S$ (tapered at the edges of the $\kappa$ and $\Omega$ grids), $I$, $N_e$, $N_s$}
+\end{algorithm}
+
+\begin{algorithm}[H]
+\caption{\textsc{Carriers}$(I)$: site fractions $g+e+s=1$}
+\SetKwFunction{Ex}{Exchange}
+\SetKwProg{Fn}{Function}{}{}
+\Fn{\Ex{$x,y,w,b,\delta$}\tcp*[f]{exact flow of $\dot x=-(w+by)x=-\dot y$}}{
+  $v\leftarrow w+by$;\quad $q\leftarrow e^{-(v+bx)\delta}$\;
+  \Return{$\dfrac{xq(v+bx)}{v+bxq},\quad y+\dfrac{xv(1-q)}{v+bxq}$}
+}
+$g,e,s\leftarrow1,0,0$ on every radius (in parallel)\;
+\For{$j=0,\dots,N_t-2$}{
+  $\bar I,\bar W,\bar W_s\leftarrow$ mean of $t_j$ and $t_{j+1}$\;
+  relax $e\xrightarrow{1/\tau_r}s\xrightarrow{1/\tau_{ste}}g$ over $\Delta t/2$, closed form\;
+  $s,e\leftarrow$ \Ex{$s,e,\bar W_s/N_0,\sigma\bar I/U_s,\Delta t/2$}\;
+  $g,e\leftarrow$ \Ex{$g,e,\bar W/N_0,\sigma\bar I/U_i,\Delta t$}\;
+  $s,e\leftarrow$ \Ex{$s,e,\bar W_s/N_0,\sigma\bar I/U_s,\Delta t/2$}\;
+  relax over $\Delta t/2$\;
+}
+\Return{$N_e=N_0e,\quad N_s=N_0s,\quad P_{\rm ion}=WgU_i+W_ssU_s$}
+\end{algorithm}
+
+\begin{algorithm}[H]
+\caption{Propagation: ERK4(3) in the interaction picture}
+$a\leftarrow \Ha\F[\E(r,t,0)]$;\quad $k_5\leftarrow\textsc{Source}(a)$;\quad $h\leftarrow h_0$\;
+\While{$z<z_{\rm end}$}{
+  shorten $h$ to land on the next output plane\;
+  $D\leftarrow e^{i\varphi h/2}$;\quad $\tilde a\leftarrow Da$;\quad $k_1\leftarrow Dk_5$\;
+  $k_2\leftarrow\textsc{Source}(\tilde a+\tfrac h2k_1)$\;
+  $k_3\leftarrow\textsc{Source}(\tilde a+\tfrac h2k_2)$\;
+  $k_4\leftarrow\textsc{Source}\big(D(\tilde a+hk_3)\big)$\;
+  $a'\leftarrow D\big[\tilde a+\tfrac h6(k_1+2k_2+2k_3)\big]+\tfrac h6k_4$\;
+  $k_5'\leftarrow\textsc{Source}(a')$\;
+  $\epsilon\leftarrow \tfrac{h}{10}\,\|k_4-k_5'\|/\|a_0\|$\tcp*{overflow counts as a rejection}
+  \If{$\epsilon\le{\tt tol}$}{
+    $z\leftarrow z+h$;\quad $a,k_5\leftarrow a',k_5'$\;
+    add the losses $\int\!\sigma N_eI$, $\int\!P_{\rm ion}$, $\int\!2\eta I$ (Simpson in $z$)\;
+  }
+  $h\leftarrow h\cdot\min\big(2,\max(0.3,\,0.9({\tt tol}/\epsilon)^{1/4})\big)$\;
+}
+\end{algorithm}
+\end{document}

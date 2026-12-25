@@ -1,0 +1,5 @@
+name = "filament-proofs"
+defaultTargets = ["Filament"]
+
+[[lean_lib]]
+name = "Filament"

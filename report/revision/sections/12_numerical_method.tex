@@ -1,0 +1,122 @@
+\section{Numerical Method}
+
+\old{The propagation equation mixes a transverse diffraction term, a temporal dispersion term, and a nonlinear term which depends on the local field at every point in space and time. No single numerical scheme can handle all three of them at a low cost. Therefore, the code treats each mechanism with the tool best suited to it, and recombines them at every propagation step via operator splitting. This section explains the three pieces in turn, namely the radial basis used for diffraction, the time-stepping scheme that combines them, and the population equations which must be solved alongside the field.}
+
+\new{State: $a(\kappa_n,\Omega_l)$, scaled so that $\sum|a|^2$ is the pulse energy. The linear part is a pure phase there and is applied exactly; the rest is integrated with an adaptive fourth-order scheme.}
+
+\subsection{Quasi Discrete Hankel Transform for the Radial Coordinate}
+
+The beam presents a cylindrical symmetry, so the transverse Laplacian $\nabla_\perp^2$ acting on a field that depends only on $r$ reduces to $\frac{1}{r}\frac{\partial}{\partial r}\big(r\frac{\partial}{\partial r}\big)$. The natural basis for this operator is not the Fourier basis but the Hankel transform of order zero, because a diffracting wave with cylindrical symmetry is a superposition of Bessel functions $J_0(\rho r)$ rather than complex exponentials. In this basis, diffraction becomes a multiplication by a phase factor, in the same way that dispersion becomes a multiplication in the temporal Fourier domain.
+
+Since the continuous Hankel transform cannot be evaluated on a computer, the code resorts to the quasi-discrete Hankel transform. The idea consists in sampling the field not on a uniform radial grid, but at the zeros $j_1, j_2, \dots, j_N$ of the Bessel function $J_0$. On this particular grid, the forward and inverse Hankel transforms both collapse to the same linear transformation, represented by a single symmetric matrix $Y$:
+\oldeq{Y_{mn} = \frac{2}{j_N}\,\frac{J_0(j_mj_n/j_N)}{J_1(j_m)^2}}
+\new{\begin{equation}
+H_{mn}=\frac{2\,J_0(j_mj_n/j_{N+1})}{j_{N+1}\,|J_1(j_m)|\,|J_1(j_n)|},\qquad r_m=\frac{j_m}{j_{N+1}}R,\quad \kappa_n=\frac{j_n}{R}
+\end{equation}
+acting on $f(r_m)\sqrt{w_m}$, $w_m=4\pi R^2/(j_{N+1}J_1(j_m))^2$. This matrix is symmetric; $Y$ with $J_1(j_m)^2$ is not. $H^2=1$ to better than $10^{-10}$ for $N=256$, and $\sum_mw_mf(r_m)$ is the exact quadrature of $\int f\,2\pi r\,dr$.}
+Multiplying a field sampled at the radii $r_m = j_m R/j_N$ by $Y$ gives its Hankel transform sampled at the spatial frequencies $\rho_m = j_m/R$, and multiplying by $Y$ a second time returns the original field, \old{since $Y$ is its own inverse. This is what the function \mbox{\texttt{build\_grids}} constructs and what \mbox{\texttt{LinearOperator\dotb half\_linear}} uses, applying $Y$ before and after the diffraction phase.}\new{since $Y$ is \emph{nearly} its own inverse (\path{src/filament/grids.py}).}
+
+\old{One practical consequence of this grid is that the radial samples are not evenly spaced. They are densest near the axis and spread out towards the edge of the box, which fits well a beam whose interesting structure is located near $r=0$. It also implies that anything reading the radial profile afterwards must use the same non-uniform grid, which explains why the Abel matrix is built from shell integrals over these specific radii instead of a uniform trapezoidal sum.}
+
+\new{The grid is nearly uniform ($j_{m+1}-j_m\to\pi$ within 2\,\% from the first interval), with a first point at $r_1\simeq0.77\,\Delta r$: it does not refine the axis. Integrals must still use the weights $w_m$, not a trapezoidal rule.}
+
+
+\subsection{\texorpdfstring{\old{Strang Splitting of the Propagation Step}\new{Adaptive Runge-Kutta in the Interaction Picture}}{Adaptive Runge-Kutta in the Interaction Picture}}
+
+The full propagation equation can be written schematically as $\partial_z u = (\mathcal{L}+\mathcal{N})u$, where $\mathcal{L}$ groups the linear operators, diffraction and dispersion, and $\mathcal{N}$ groups the nonlinear terms. Solving $\mathcal{L}$ alone and $\mathcal{N}$ alone are both cheap, since diffraction and dispersion are diagonal in the Hankel and Fourier bases, and the nonlinear term is diagonal in real space. However, solving $\mathcal{L}+\mathcal{N}$ together is not.
+
+Strang splitting exploits this by approximating the exact evolution operator with a symmetric product:
+\begin{equation}
+e^{(\mathcal{L}+\mathcal{N})dz} \approx e^{\mathcal{L}\,dz/2}\,e^{\mathcal{N}\,dz}\,e^{\mathcal{L}\,dz/2}
+\end{equation}
+The operators do not commute, so this product differs from the exact evolution, but the error is of the third order in $dz$ per step instead of the second order for the naive product $e^{\mathcal{L}dz}e^{\mathcal{N}dz}$.
+
+The linear half-step applies diffraction and dispersion together in a single operation rather than one after the other. This is exact and not an extra approximation, because once the field is expressed in the combined basis of Hankel radial modes and temporal frequencies $\Omega$, both operators are diagonal and therefore commute. 
+
+%Concretely, \texttt{half\_linear} multiplies by the QDHT matrix, takes the FFT along time, multiplies by the single combined phase
+%\begin{equation}
+%\exp\!\left[i\left(\hat{D}(\Omega) - \frac{\rho^2}{2k_0}\hat{U}^{-1}(\Omega)\right)\frac{dz}{2}\right],
+%\end{equation}
+%applies the spectral mask, and then transforms back. Proceeding in this way costs one FFT and inverse FFT pair per call, instead of the two pairs that a separate frequency-resolved diffraction step would require on top of the dispersion step.
+
+\old{Inside the nonlinear part, the code distinguishes two phenomena that behave differently. The absorption coefficient $\alpha=\alpha_{ion}+\sigma_\omega N/2$, coming from photoionization loss and plasma absorption, only reduces the amplitude of $u$ without exchanging energy between the frequency components; it is therefore applied exactly as a multiplicative factor $u \to u\,e^{-\alpha\,dz/2}$ on each side of the rest of the nonlinear step. The remaining part, that is to say the Kerr effect, self-steepening, the dispersive part of the plasma response, and the STE polarizability, constitutes a genuine differential equation in $z$ and is integrated with a fourth-order Runge-Kutta scheme over the substep. Since the exponential factor already applies the zeroth order of the two dissipative terms, \mbox{\texttt{split}} adds $\alpha u$ back into the right-hand side it returns, so that the two treatments do not double-count the same loss.}
+
+\old{The full sequence executed by \mbox{\texttt{Integrator\dotb step}} for one propagation step is therefore a half linear step, a half absorption step, the four Runge-Kutta stages, another half absorption step, and a final half linear step. A radial mask is applied at the end to damp anything reaching the edge of the box.}
+
+\new{Strang splitting is second order and needs a fixed, very small $dz$ (9000 steps). With $a=e^{i\varphi z}b$,
+\begin{equation}
+\varphi=-\frac{\kappa^2}{2kU}+L+\frac{L^2}{2kU},\qquad \partial_zb=e^{-i\varphi z}N\big(e^{i\varphi z}b\big)
+\end{equation}
+is integrated by the embedded Runge-Kutta pair ERK4(3): fourth order, four evaluations of $N$ per step, error estimate $\epsilon=\tfrac{h}{10}\|k_4-k_5\|$ driving the step. About 200 steps for a full run.
+
+The carriers are recomputed at every stage, so nothing is frozen during a step. The absorber at the edge of the box is a loss per metre and the spectral filter acts once on each source term: the result does not depend on the number of steps.}
+
+\subsection{\texorpdfstring{\old{Population Rate Equations on the GPU}\new{Population Rate Equations}}{Population Rate Equations}}
+
+\old{The rate equations are solved separately from the field envelope, by marching along the temporal axis at a fixed radius, once before every propagation step. The equations for $N$ and $N_{STE}$ are stiff, since the photoionization and avalanche rates can change by orders of magnitude within a single time sample, so a plain explicit Euler step would require an impractically small $\Delta t$. To avoid this, the code treats the coupled pair as a locally linear system over each time interval $[t_j,t_{j+1}]$,}
+
+\new{Site fractions $g+e+s=1$ (intact, free, trapped). Each exchange $\dot x=-(w+by)x=-\dot y$ has a closed form, with $v=w+by$ and $q=e^{-(v+bx)\Delta t}$:
+\begin{equation}
+x\to\frac{xq(v+bx)}{v+bxq},\qquad y\to y+\frac{xv(1-q)}{v+bxq}
+\end{equation}
+Photo-ionization and avalanche use $(w,b)=(W_{PI}/N_{at},\sigma_\omega I/U_i)$ for $g\to e$ and $(W_{STE}/N_{at},\sigma_\omega I/U_s)$ for $s\to e$. The exchanges and the decays are composed symmetrically: second order, positive, and $g+e+s=1$ to rounding for any $\Delta t$ (\path{proofs/lean/Filament/Carriers.lean}).}
+\oldeq{\frac{dx}{dt} = S + Lx}
+
+\old{with the source $S$ and the rate $L$ evaluated from the trapezoidal average of the intensity-dependent rates at $t_j$ and $t_{j+1}$. This linear equation admits a closed-form solution,}
+\oldeq{x(t_j+\Delta t) = x(t_j)\,e^{L\Delta t} + S\,\Delta t\,\varphi_1(L\Delta t), \qquad \varphi_1(z) = \frac{e^z-1}{z}}
+
+\old{which is what the function \mbox{\texttt{exact\_exp\_step}} in the CUDA kernel implements, making use of a Taylor expansion for $\varphi_1$ when $L\Delta t$ is close to zero in order to avoid dividing zero by zero. This is an exact integrator for the frozen coefficient problem, therefore it does not accumulate truncation error from the time-stepping itself. The only error arises from the assumption that $S$ and $L$ are constant over each short interval, which represents a much better approximation than freezing the whole nonlinear right-hand side of a generic ordinary differential equation.}
+
+\subsection{The Main Propagation Loop}
+
+\old{Figure~\mbox{\ref{fig:main_loop}} gathers the three preceding subsections into the loop that \mbox{\texttt{Integrator\dotb propagate}} executes once per $z$ step.}
+
+\ifmarked
+\begin{figure}[h!]
+    \centering
+    \oldbox{\resizebox{0.35\linewidth}{!}{\begin{tikzpicture}[
+        node distance=7mm and 14mm,
+        box/.style={draw, thick, rounded corners, align=center, minimum width=4.8cm, minimum height=9mm, fill=blue!4},
+        deco/.style={draw, thick, rounded corners, align=center, minimum width=4.8cm, minimum height=9mm, fill=yellow!12},
+        dec/.style={draw, thick, diamond, aspect=2.4, align=center, minimum width=3.4cm, inner sep=1pt},
+        arr/.style={-stealth, thick}
+    ]
+        \node[box] (rate) {Update $N$, $N_{STE}$\\ \footnotesize CUDA rate kernel, one thread per radius};
+        \node[box, below=of rate] (lin1) {Half linear step\\ \footnotesize QDHT and FFT, diffraction $+$ dispersion};
+        \node[deco, below=of lin1] (abs1) {Absorption half-step\\ \footnotesize exact exponential};
+        \node[box, below=of abs1] (rk4) {RK4 nonlinear substep\\ \footnotesize Kerr, self-steepening, plasma, STE};
+        \node[deco, below=of rk4] (abs2) {Absorption half-step};
+        \node[box, below=of abs2] (lin2) {Half linear step};
+        \node[box, below=of lin2] (maskr) {Radial edge mask};
+        \node[dec, below=of maskr] (test) {$z < z_{\text{end}}$?};
+        \node[box, below=10mm of test] (save) {Save \texttt{result\dotb npz}};
+
+        \draw[arr] (rate) -- (lin1);
+        \draw[arr] (lin1) -- (abs1);
+        \draw[arr] (abs1) -- (rk4);
+        \draw[arr] (rk4) -- (abs2);
+        \draw[arr] (abs2) -- (lin2);
+        \draw[arr] (lin2) -- (maskr);
+        \draw[arr] (maskr) -- (test);
+        \draw[arr] (test) -- node[right] {no} (save);
+        \draw[arr] (test.west) -- ++(-2.6,0) node[midway, above] {yes, $z \mathrel{+}= dz$} |- (rate.west);
+    \end{tikzpicture}}}
+    \caption{\new{Previous loop.} \old{One iteration of the main propagation loop in \mbox{\texttt{Integrator\dotb propagate}}. Every $z$ step first advances the carrier populations along the full time axis at fixed $r$, then applies the symmetric Strang sequence to the field envelope. Diagnostics are recorded every \mbox{\texttt{save\_stride}} steps, omitted here for clarity, and the loop repeats until $z$ reaches the end of the propagation window.}}
+    \label{fig:main_loop}
+\end{figure}
+\fi
+
+\new{\normalsize
+\begin{algorithm}[H]
+\caption{One adaptive step of the new solver (\texttt{src/filament/propagator.py}, full listing in \texttt{docs/algorithm.tex})}
+$D\leftarrow e^{i\varphi h/2}$;\quad $\tilde a\leftarrow Da$;\quad $k_1\leftarrow Dk_5$\;
+$k_2\leftarrow N(\tilde a+\tfrac h2k_1)$;\quad $k_3\leftarrow N(\tilde a+\tfrac h2k_2)$;\quad $k_4\leftarrow N\big(D(\tilde a+hk_3)\big)$\;
+$a'\leftarrow D\big[\tilde a+\tfrac h6(k_1+2k_2+2k_3)\big]+\tfrac h6k_4$;\quad $k_5'\leftarrow N(a')$\;
+$\epsilon\leftarrow\tfrac h{10}\|k_4-k_5'\|/\|a_0\|$\;
+\lIf{$\epsilon\le{\tt tol}$}{$z\leftarrow z+h$;\ $a,k_5\leftarrow a',k_5'$}
+$h\leftarrow h\,\min\big(2,\max(0.3,0.9({\tt tol}/\epsilon)^{1/4})\big)$\;
+\end{algorithm}
+Cost: 15 to 60 s per run on a 4-core CPU with $n_r=256$, $n_t=1024$. No GPU is needed.}
+
+
+\old{Let us note the order of the two blocks at the top. The populations are updated first, by using the field from the end of the previous step, and then the field is propagated by keeping these populations fixed. This constitutes in itself a splitting between the field and the carriers, on top of the Strang splitting inside the field update, and it remains accurate as long as $dz$ is sufficiently small so that neither changes much over one step.}
